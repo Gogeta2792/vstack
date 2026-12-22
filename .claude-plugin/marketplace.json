@@ -1,0 +1,16 @@
+{
+  "name": "vstack-local",
+  "metadata": {
+    "description": "Local marketplace for the vstack personal work and knowledge plugin."
+  },
+  "owner": {
+    "name": "vstack contributors"
+  },
+  "plugins": [
+    {
+      "name": "vstack",
+      "source": "./",
+      "description": "Personal work and knowledge operating system."
+    }
+  ]
+}

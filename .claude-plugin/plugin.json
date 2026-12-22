@@ -1,0 +1,9 @@
+{
+  "name": "vstack",
+  "version": "1.0.0",
+  "description": "Plan the day, record project evidence and curate a linked personal wiki.",
+  "license": "MIT",
+  "author": {
+    "name": "vstack contributors"
+  }
+}
