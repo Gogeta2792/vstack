@@ -33,10 +33,13 @@ Next — Compare the full dataset. [id:: demo-compare-records]
    `[done:: YYYY-MM-DD]`. Before pruning earlier dated ticks, evaluate triggers
    across active projects. Keep undated ticks pending reconciliation. Assign
    stable IDs per AGENTS.md, keep children and preserve IDs on all moves.
-5. Automatically move open Deferred to Do when an after ID closed, a with
-   ID is open in Do or due within two working days including overdue. Repeat
-   until stable. Record the firing ID or date. Include only authorized projects
-   in writes and list any pending cross-project promotions.
+5. Across active trackers, immediately move each open item from
+   `### Deferred` to `### Do` without confirmation when any `[after:: <id>]` has
+   explicit closure evidence or any `[with:: <id>]` is open in `### Do`. Remove
+   only satisfied trigger tags. Preserve IDs, children and other fields. Add
+   new Do IDs to the open set and repeat until no more items move. Never infer
+   closure from absence. Report moves in chat as "Auto-promoted from Deferred: ..."
+   with task IDs and firing dependencies. Leave date-only previews to `/today plan`.
 6. Run `python tools/tracker.py "projects/<slug>/<Title_Case>_Progress.md"`.
    It rotates oldest whole stages verbatim when over six or 450 lines and
    adds Archive Index rows. Check reported stages, counts and targeted anchors.

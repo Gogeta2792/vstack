@@ -159,6 +159,60 @@ class BoardTests(unittest.TestCase):
                 self.assertEqual(self.layout, moves(result))
                 self.assertEqual(self.tracker.read_bytes(), TRACKER.encode())
 
+    def test_frontmatter_bytes_survive_save(self):
+        header = f"""---
+title: "Today {TODAY}"
+tags: [daily, eisenhower]
+created: {TODAY}
+sources: []
+---
+"""
+        for nl in ("\n", "\r\n"):
+            for encoding in ("utf-8", "utf-8-sig"):
+                with self.subTest(nl=nl, encoding=encoding):
+                    prefix = header.replace("\n", nl).encode(encoding)
+                    body = DAILY.format(day=TODAY).replace("\n", nl).encode()
+                    self.daily.write_bytes(prefix + body)
+                    self.data = board.state(self.root)
+                    self.layout = moves(self.data)
+                    self.layout["Q1"].extend(self.layout["Q4"])
+                    self.layout["Q4"].clear()
+                    self.assertEqual(moves(self.save()), self.layout)
+                    self.assertTrue(self.daily.read_bytes().startswith(prefix + b"## Today"))
+
+    def test_missing_optional(self):
+        text = DAILY.format(day=TODAY)
+        text = text[:text.index("### Optional")] + text[text.index("### Blockers"):]
+        self.daily.write_bytes(text.encode())
+        self.data = board.state(self.root)
+        self.layout = moves(self.data)
+        self.layout["Optional"].append(self.layout["Q4"].pop())
+        self.assertEqual(moves(self.save()), self.layout)
+        saved = self.daily.read_text(encoding="utf8")
+        self.assertIn("### Optional\n- [ ] Sort old mockups", saved)
+        self.assertIn("[id:: studio-sort-mockups]\n\n### Blockers to follow up", saved)
+
+    def test_unplanned_waiting_is_read_only(self):
+        extra = "- [ ] Ask Lee [id:: ask-lee]\n- [x] Ask Pat [id:: ask-pat]\n"
+        self.tracker.write_bytes(TRACKER.replace("### Deferred", extra + "### Deferred").encode())
+        self.data = board.state(self.root)
+        self.assertEqual(self.data["columns"]["Waiting"], ["studio-w-get-comments", "ask-lee"])
+        self.assertTrue(self.data["cards"]["ask-lee"]["notInPlan"])
+        self.layout["Q1"].append("ask-lee")
+        with self.assertRaises(ValueError):
+            self.save()
+        self.layout["Q1"].pop()
+        self.layout["Q1"].append(self.layout["Q4"].pop())
+        self.save()
+        self.assertNotIn(b"ask-lee", self.daily.read_bytes())
+
+    def test_classic_table(self):
+        lines = ["| Q1 Do first: 11 | Q2 Schedule: 22 |\r\n",
+                 "| Q3 Delegate: 33 | Q4 Drop: 44 |\r\n"]
+        board.summary(lines, dict(Q1=0, Q2=2, Q3=10, Q4=4), [])
+        self.assertEqual(lines, ["| Q1 Do first: 0 | Q2 Schedule: 2 |\r\n",
+                                 "| Q3 Delegate: 10 | Q4 Drop: 4 |\r\n"])
+
     def test_promote_and_reorder(self):
         self.layout["Q1"].insert(0, "orbit-check-stats")
         result = self.save()

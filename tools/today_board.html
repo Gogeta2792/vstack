@@ -12,7 +12,8 @@ header{flex-wrap:wrap;padding:18px 3vw;background:white;border-bottom:1px solid 
 .brand{font-size:24px;font-weight:750;letter-spacing:-1px}
 .brand svg{width:33px}
 .brand span{margin-left:9px;padding-left:18px;border-left:1px solid var(--line);font-size:16px;font-weight:500;letter-spacing:0}
-button,select{cursor:pointer;font:inherit;font-weight:600;color:inherit;background:white;border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+button,select{cursor:pointer}
+button,select,input{font:inherit;font-weight:600;color:inherit;background:white;border:1px solid var(--line);border-radius:8px;padding:8px 14px}
 button:hover:enabled,select:hover{border-color:var(--blue);color:var(--blue)}
 button:disabled{cursor:default;opacity:.48}
 :focus-visible{outline:3px solid #2458fa;outline-offset:3px}
@@ -70,13 +71,14 @@ footer{color:var(--muted);font-size:13px;padding:14px 0}
 <header>
 <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#182d47" d="M1 26 20 17 39 26 20 36Z"/><path fill="#6aaeff" stroke="white" stroke-width="2" d="M1 19 20 10 39 19 20 29Z"/><path fill="#ffc94e" stroke="white" stroke-width="2" d="M1 12 20 3 39 12 20 22Z"/></svg>vstack<span>Daily board</span></div>
 <nav><button id="prev" aria-label="Previous plan" disabled>‹</button><h1 id="date">Today</h1><button id="next" aria-label="Next plan" disabled>›</button></nav>
+<input type="search" id="filter" aria-label="Filter by tracker or text" placeholder="Filter by tracker or text">
 <div class="actions"><span id="status" role="status">Connecting</span><button id="reset" disabled>Reset</button><button id="save" disabled>Save layout</button></div>
 </header>
 <div id="notice" role="alert" hidden><span id="msg"></span><button id="force" hidden>Apply my layout to latest</button></div>
 <main>
 <div><div class="matrix"><section id="Q1"></section><section id="Q2"></section><section id="Q3"></section><section id="Q4"></section></div>
 <section id="Optional"></section>
-<footer>Drag notes to prioritize, or use ↗ to move and ↑ to reorder. Browse plans with ← and →. Saving changes only the daily note.</footer></div>
+<footer>Drag notes to prioritize, or use ↗ to move and ↑ to reorder. Browse plans with ← and →. Press T for today. Saving changes only the daily note.</footer></div>
 <aside><section id="Unplanned"></section><section id="Blockers"></section><section id="Waiting"></section></aside>
 </main>
 <script>
@@ -116,7 +118,7 @@ function move(id,dest,before){
   const moved=Array.from($(dest).querySelectorAll("article")).find(a=>a.dataset.id===id);
   moved?.querySelector("select")?.focus({preventScroll:true});
 }
-function note(key,id,index){
+function note(key,id,index,visible){
   const c=model.cards[id], f=c.fields;
   const a=el("article",undefined,c.done||c.trackerDone?"done":"");
   a.dataset.id=id;
@@ -133,7 +135,7 @@ function note(key,id,index){
     if(index && key!=="Unplanned"){
       const up=el("button","↑");
       up.title="Move up";
-      up.onclick=()=>move(id,key,columns[key][index-1]);
+      up.onclick=()=>move(id,key,visible[index-1]);
       tools.append(up);
     }
     const menu=el("label","↗","move"), select=el("select");
@@ -147,6 +149,7 @@ function note(key,id,index){
   a.append(foot,el("div",c.text,"task"));
   const details=[f.reason,f.waiting && "Waiting on "+f.waiting,f.since && "Since "+f.since,c.notes].filter(Boolean);
   if(details.length)a.append(el("div",details.join("\n"),"details"));
+  if(c.notInPlan)a.append(el("span","Not in plan","badge"));
   if(f.due)a.append(el("span","Due "+f.due,"badge"));
   if(c.trackerDone||c.done)a.append(el("span",c.trackerDone?"✓ Done in tracker":"✓ Done","badge"));
   return a;
@@ -156,13 +159,20 @@ function clearMarks(){
 }
 function draw(){
   controls();
+  const query=$("filter").value.trim().toLowerCase();
   $("date").textContent=new Date(model.date+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"});
   for(const [key,label] of Object.entries(labels)){
     const section=$(key),head=el("h2"),cards=el("div",undefined,"cards");
     if(key.startsWith("Q"))head.append(el("b",key));
-    head.append(label,el("small",columns[key].length));
-    columns[key].forEach((id,i)=>cards.append(note(key,id,i)));
-    if(!columns[key].length)cards.append(el("p",key==="Unplanned"?"No other open tasks":key==="Blockers"?"No follow-ups":key==="Waiting"?"Nothing waiting":model.readonly?"No tasks":"Drop a note here","empty"));
+    const visible=columns[key].filter(id=>{
+      const c=model.cards[id];
+      return [c.tracker,c.tracker.replaceAll("_"," "),c.text,c.notes,...Object.values(c.fields)]
+        .some(value=>value.toLowerCase().includes(query));
+    });
+    head.append(label,el("small",visible.length));
+    visible.forEach((id,i)=>cards.append(note(key,id,i,visible)));
+    if(!visible.length && query)cards.append(el("p","No matches","empty"));
+    else if(!columns[key].length)cards.append(el("p",key==="Unplanned"?"No other open tasks":key==="Blockers"?"No follow-ups":key==="Waiting"?"Nothing waiting":model.readonly?"No tasks":"Drop a note here","empty"));
     section.replaceChildren(head,cards);
     section.ondragover=e=>{
       if(!dragging||!lanes.includes(key))return;
@@ -234,8 +244,13 @@ $("next").onclick=()=>step(1);
 $("reset").onclick=()=>refresh(model.date,true);
 $("save").onclick=()=>save();
 $("force").onclick=()=>save(true);
+$("filter").oninput=()=>{if(model)draw()};
 document.addEventListener("keydown",e=>{
-  if(e.target.tagName==="SELECT"||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.target.matches("select,input")||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key.toLowerCase()==="t" && model && model.date!==model.today){
+    if(model.dates.includes(model.today))refresh(model.today,true);
+    else notice("No plan for today. Run /today first.");
+  }
   if(["ArrowLeft","<"].includes(e.key))step(-1);
   if(["ArrowRight",">"].includes(e.key))step(1);
 });

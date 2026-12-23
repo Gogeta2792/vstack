@@ -126,6 +126,13 @@ class Plan:
         self.bom = b"\xef\xbb\xbf" if self.raw.startswith(b"\xef\xbb\xbf") else b""
         self.nl = "\r\n" if b"\r\n" in self.raw else "\n"
         self.lines = self.raw.decode("utf-8-sig").splitlines(True)
+        self.frontmatter = []
+        if self.lines and self.lines[0].rstrip() == "---":
+            for i, line in enumerate(self.lines[1:], 1):
+                if line.rstrip() in ("---", "..."):
+                    self.frontmatter = self.lines[:i+1]
+                    self.lines = self.lines[i+1:]
+                    break
         self.columns = {key: [] for key in (*HEADINGS, "Unplanned")}
         self.cards, self.blocks, self.spans = {}, {}, {}
         self.seen = set()
@@ -137,7 +144,7 @@ class Plan:
             if title not in sections:
                 continue
             if not uid or uid in self.cards:
-                raise ValueError(f"Missing or repeated task id on line {start+1}")
+                raise ValueError(f"Missing or repeated task id on line {len(self.frontmatter)+start+1}")
             key = sections[title]
             self.columns[key].append(uid)
             self.cards[uid] = card
@@ -158,7 +165,13 @@ class Plan:
                 self.completed.append(uid)
             if uid in self.cards:
                 self.cards[uid]["trackerDone"] = card["done"]
-            elif uid not in self.seen and not card["done"] and card["section"] in ("Do", "Optional"):
+            elif uid in self.seen or card["done"]:
+                continue
+            elif card["section"] == "Waiting on":
+                card["notInPlan"] = True
+                self.columns["Waiting"].append(uid)
+                self.cards[uid] = card
+            elif card["section"] in ("Do", "Optional"):
                 self.columns["Unplanned"].append(uid)
                 self.blocks[uid] = block
                 self.cards[uid] = card
@@ -199,8 +212,15 @@ class Plan:
                     if key in headings:
                         raise ValueError(f"Repeated {key} section")
                     headings[key] = i
-        if len(headings) != len(MOVABLE):
-            raise ValueError("Missing a quadrant or Optional heading")
+        if not set(MOVABLE[:4]).issubset(headings):
+            raise ValueError("Missing a quadrant heading")
+        add_optional = "Optional" not in headings and bool(layout["Optional"])
+        if add_optional:
+            blockers = next((i for i, line in enumerate(self.lines)
+                             if line.rstrip() == "### " + HEADINGS["Blockers"]), None)
+            if blockers is None:
+                raise ValueError("Missing Blockers heading for Optional insertion")
+            headings["Optional"] = blockers - 1
         inserts = {}
         for key, index in headings.items():
             pos = index + 1
@@ -208,12 +228,16 @@ class Plan:
                 pos += 1
             if not self.columns[key]:
                 pos = index + 1
-            inserts[pos] = []
+            inserts.setdefault(pos, [])
+            if key == "Optional" and add_optional:
+                inserts[pos].append("### Optional" + self.nl)
             for rank, uid in enumerate(layout[key]):
                 first, *children = self.blocks[uid]
                 if key == "Q2" or previous.get(uid) == "Q2":
                     first = schedule_reason(first, key, rank)
                 inserts[pos].extend(s.rstrip("\r\n") + self.nl for s in [first, *children])
+            if key == "Optional" and add_optional:
+                inserts[pos].append(self.nl)
         out = []
         i = 0
         while i <= len(self.lines):
@@ -241,7 +265,7 @@ class Plan:
         if pos and not out[pos-1].endswith("\n"):
             out[pos-1] += self.nl
         out[pos:pos] = log
-        return self.bom + "".join(out).encode()
+        return self.bom + "".join(self.frontmatter + out).encode()
 
 
 def schedule_reason(line, key, rank):
@@ -255,7 +279,7 @@ def schedule_reason(line, key, rank):
 
 
 def summary(lines, counts, top):
-    """Support one row per quadrant and compact four-column tables."""
+    """Update vertical, horizontal and 2×2 quadrant counts."""
     horizontal = {}
     for i, line in enumerate(lines):
         if line.startswith("### "):
@@ -271,6 +295,9 @@ def summary(lines, counts, top):
                      if (m := re.search(r"\b(Q[1-4])\b", cell))}
             if len(found) > 1:
                 horizontal = found
+                for j, key in found.items():
+                    cells[j] = re.sub(r"(:\s*)\d+(?=\s*$)",
+                                      lambda m: m[1] + str(counts[key]), cells[j])
             elif found:
                 k = next(iter(found.values()))
                 for j, cell in enumerate(cells):

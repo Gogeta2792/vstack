@@ -19,12 +19,13 @@ def blocked(event):
     args = event.get("tool_input") or {}
     cwd = (event.get("cwd") or os.getcwd()).replace("\\", "/")
     root = os.environ.get("CLAUDE_PROJECT_DIR")
-    if not root:
-        root = cwd
+    if not root and Path(cwd).is_absolute():
         for parent in (Path(cwd), *Path(cwd).parents):
-            if (parent / "tools/guard_raw_hook.py").is_file() or (parent / ".git").exists():
+            if ((parent / "tools/guard_raw_hook.py").is_file()
+                    or (parent / ".git/HEAD").is_file() or (parent / ".git").is_file()):
                 root = str(parent)
                 break
+    root = root or cwd
     for field in ("file_path", "notebook_path", "path"):
         if not args.get(field):
             continue

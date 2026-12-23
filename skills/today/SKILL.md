@@ -29,8 +29,8 @@ Do not ask for planning preferences. Produce a useful plan even with zero tasks.
    first absence, closure or quadrant change. Flag Q1 open for 2+ days and Q2
    open for >10 consecutive plans for triage, counting today's plan once.
    Use bullet references under Carry-over, never duplicate task checkboxes.
-4. Run the Deferred scan below. Plan promotions immediately. Show proposed
-   tracker diffs together after saving and confirm before writing trackers.
+4. Run the Deferred scan below. Show other proposed tracker diffs together
+   after saving and confirm before applying those edits.
 5. For each open Do determine two independent flags. Explicit inline fields
    win. `[imp:: high]` means important and `[imp:: low]` means low. Otherwise
    goal-moving work and manager asks are important. `[urgent:: yes]` means
@@ -53,23 +53,32 @@ Do not ask for planning preferences. Produce a useful plan even with zero tasks.
 ## Deferred scan
 
 Build closed IDs from checked tasks, today's updates and explicit dated
-evidence. Build open Do IDs across active trackers. Promote each open
-Deferred item if any `[after:: id]` is closed, any `[with:: id]` is open in
-Do, or `[due:: YYYY-MM-DD]` is overdue or within two working days. Repeat
-until stable. Preserve IDs, children and evidence. Never promote just because
-a dependency disappeared. Include promotions in the authorized tracker change
-set. Do not ask the user to find triggers or classify them.
+evidence. Across active trackers, immediately move each open item from
+`### Deferred` to `### Do` without confirmation when any `[after:: <id>]` has
+explicit closure evidence or any `[with:: <id>]` is open in `### Do`. Remove
+only satisfied trigger tags. Preserve IDs, children and other fields. Add
+new Do IDs to the open set and repeat until no more items move. Never infer
+closure from absence. Report moves in chat as "Auto-promoted from Deferred: ..."
+with task IDs and firing dependencies.
+
+During `/today plan`, preview remaining Deferred tasks with `[due:: YYYY-MM-DD]`
+in the daily file only. Put overdue tasks and those due through the end of
+the next two working days in Q1, including today. Otherwise put tasks due
+3–7 calendar days away in Q2. Include `due MM-DD, promoted from Deferred`
+in the reason. Keep later tasks deferred. Leave each tracker line in
+`### Deferred` until the user confirms moving it to `### Do`. A daily preview
+cannot satisfy a `[with:: <id>]` trigger. Rescan after confirmation.
 
 ## Update
 
 Locate by ID, then text and project. If ambiguous ask one targeted question.
 Preview before/after for the requested tracker edit and confirm before writing.
 Apply tracker first, date checked tasks with `[done:: YYYY-MM-DD]`, then scan
-Deferred automatically within the approved scope. Mirror to today's file in
+dependencies across active trackers as above. Mirror to today's file in
 place (plan if absent). Keep existing `[x]` unless explicitly reopened.
 Move blocked work to the right waiting lane. Refresh counts and Top 3,
 append a timed ID and change under Changes during the day before any review.
-Show pending cross-project edits for confirmation if outside scope.
+Show other pending cross-project edits for confirmation if outside scope.
 
 ## Review
 
@@ -85,8 +94,8 @@ counterpart for a tick switches to full automatically.
 - Full review also builds a quadrant table of total, done and remaining,
   reconciles every open, moved, blocked, added, missing and ticked ID in
   both directions and lists discrepancies. Preview tracker changes and
-  confirm before applying. Honor dated evidence and explicit reopens,
-  flag unclear cases. Refresh the daily note and route unlogged milestones
+  confirm before applying. Run the autonomous dependency scan after edits.
+  Honor dated evidence and explicit reopens, and flag unclear cases. Refresh the daily note and route unlogged milestones
   to `/log`. Keep review history and avoid double-counting on repeats.
 
 ## Daily format
@@ -100,6 +109,13 @@ Keep Q2 flat, with no dividers or subheadings. Prefix reasons for the first
 8–10 items with `this week:` and the rest with `backlog:`.
 
 ```md
+---
+title: "Today YYYY-MM-DD"
+tags: [daily, eisenhower]
+created: YYYY-MM-DD
+sources: []
+---
+
 ## Today — 2030-04-01 (Monday)
 
 **Top 3:** Ship brief
