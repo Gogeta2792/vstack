@@ -30,7 +30,7 @@ class WorkspaceTests(unittest.TestCase):
                                 "outputs": "daily slides reports visualizations"}.items():
             for name in folders.split():
                 self.assertTrue((self.root/branch/name/".gitkeep").is_file())
-        for name in ("HOME.md", "AGENTS.md", "CLAUDE.md", "wiki/index.md",
+        for name in (".gitignore", "HOME.md", "AGENTS.md", "CLAUDE.md", "wiki/index.md",
                      "journal/1on1-manager/README.md", "journal/1on1-manager/_template.md",
                      "projects/miscellaneous/README.md",
                      "projects/miscellaneous/Miscellaneous_Progress_archive.md",
@@ -69,9 +69,32 @@ class WorkspaceTests(unittest.TestCase):
             self.init("--git-init")
             self.assertTrue((self.root/".git").is_dir())
 
+    @unittest.skipUnless(shutil.which("git"), "requires Git")
+    def test_raw_check(self):
+        self.init("--git-init")
+
+        def git(*args, check=True):
+            return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                                   "-c", "commit.gpgsign=false", *args], cwd=self.root,
+                                  capture_output=True, check=check)
+
+        source = self.root/"raw/articles/source.md"
+        source.write_bytes(b"original")
+        git("add", "raw")
+        git("commit", "-m", "Add original")
+        source.write_bytes(b"changed")
+        for action in ("edit", "delete"):
+            if action == "delete":
+                source.unlink()
+            git("add", "-A", "raw")
+            result = git("commit", "-m", action, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"tracked raw/", result.stderr)
+
     def test_installed_hook(self):
         self.init()
         config = json.loads((self.root/".claude/settings.json").read_bytes())
+        self.assertIn("Bash(python tools/tracker.py*)", config["permissions"]["allow"])
         self.assertIn("guard_raw_hook.py", config["hooks"]["PreToolUse"][0]["hooks"][0]["command"])
         for name, code in (("raw/articles/new.md", 2), ("wiki/topics/new.md", 0)):
             event = {"tool_name": "Edit", "cwd": str(self.root), "tool_input": {"file_path": name}}

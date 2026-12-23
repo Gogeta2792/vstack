@@ -88,6 +88,11 @@ reports deadlines, stale trackers, source coverage and backlog across the vault.
 - **Guard.** `tools/guard_raw_hook.py` rejects Edit, Write and NotebookEdit
   targeting workspace-root raw, including new files, with exit code 2.
   Other tools, shell commands and external editors are outside its scope.
+  Bootstrap also installs a local Git pre-commit check with `--git-init`
+  or in an existing Git workspace. It allows new sources and rejects staged
+  edits and deletions under `raw/` across clients, including Codex. Rerun
+  bootstrap after cloning. For custom hook paths or existing hooks, merge
+  the check from `RAW_CHECK` in `bootstrap.py` into the active pre-commit hook.
   Agents must leave raw untouched. Keep independent backups of originals.
 
 ## Local board
@@ -102,7 +107,8 @@ updates the daily note, counts, Top 3 and change log. Tracker edits stay in
 the skills. Polling runs every two seconds. If files change during a drag,
 reset to reload or apply your layout to current text. Even a forced save
 cannot silently drop new tasks. Left and right arrows step between recorded
-plans. Past dates are read-only.
+plans. Press T for today. Filter by tracker or text without changing the
+layout. Waiting notes marked “Not in plan” are read-only. Past dates are read-only.
 
 ## Tests
 

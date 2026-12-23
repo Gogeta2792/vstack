@@ -51,9 +51,16 @@ Example fields follow.
 - [x] Collect data [id:: demo-collect-data] [done:: 2030-03-28]
 ```
 
-Deferred becomes Do when any after ID closes, any with ID is open in Do,
-or due within two working days (including overdue). Scan to a fixed point
-across active projects before pruning ticks. Never infer closure from absence.
+Before pruning ticks, run the dependency scan in /log and /today.
+Across active trackers, immediately move each open item from
+`### Deferred` to `### Do` without confirmation when any `[after:: <id>]` has
+explicit closure evidence or any `[with:: <id>]` is open in `### Do`. Remove
+only satisfied trigger tags. Preserve IDs, children and other fields. Add
+new Do IDs to the open set and repeat until no more items move. Never infer
+closure from absence. Report moves in chat as "Auto-promoted from Deferred: ..."
+with task IDs and firing dependencies.
+Due dates alone create daily previews in /today plan. Confirm before moving
+these items in trackers.
 Use dated closure evidence when a tick has already been pruned.
 
 ## Routing

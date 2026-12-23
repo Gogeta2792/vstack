@@ -9,6 +9,33 @@ ROOT = Path(__file__).resolve().parent
 TOOLS = ("today_board.py", "today_board.html", "guard_raw_hook.py", "tracker.py")
 
 
+RAW_CHECK = """#!/bin/sh
+if ! git diff --cached --quiet --no-renames --diff-filter=MDT -- raw/; then
+    echo "vstack: tracked raw/ sources cannot be modified or deleted." >&2
+    exit 1
+fi
+"""
+
+
+def install_raw_check(target):
+    hooks = target / ".git/hooks"
+    hook = hooks / "pre-commit"
+    custom = subprocess.run(["git", "config", "--get", "core.hooksPath"],
+                            cwd=target, capture_output=True)
+    if custom.returncode != 1 or hooks.resolve() != hooks:
+        print("Custom Git hooks directory. Add the raw/ check manually.")
+        return
+    hooks.mkdir(exist_ok=True)
+    try:
+        with hook.open("xb") as stream:
+            stream.write(RAW_CHECK.encode())
+    except FileExistsError:
+        if hook.is_symlink() or hook.read_bytes() != RAW_CHECK.encode():
+            print("Existing pre-commit hook preserved. Add the raw/ check manually.")
+            return
+    hook.chmod(0o755)
+
+
 def resources():
     base = ROOT / "templates"
     for path in sorted(base.rglob("*")):
@@ -39,6 +66,8 @@ def bootstrap(target, force=False, git_init=False):
         written += 1
     if git_init:
         subprocess.run(["git", "init", str(target)], check=True)
+    if git_init or (target / ".git").is_dir():
+        install_raw_check(target)
     print(f"{target} | {written} files written")
 
 
